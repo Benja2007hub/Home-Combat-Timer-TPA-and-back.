@@ -1,6 +1,6 @@
 # Home-Combat-Timer-TPA-and-back.
 
-A Fabric mod for Minecraft 26.4. It adds teleport requests and `/back`, blocks teleport commands while you're in combat, and shows who is AFK in the tab list.
+A Fabric mod for Minecraft 26.4 and 26.4.1. It adds teleport requests and `/back`, blocks teleport commands while you're in combat, and shows who is AFK in the tab list.
 
 Only the server needs the mod. It also works in single player and LAN worlds.
 
@@ -36,7 +36,7 @@ This mod does not add `/home`. It blocks the one from your other mod.
 
 ## Installing
 
-Put the mod jar and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
+Put [the mod jar](download/combat-tpa-1.0.0.jar) and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
 
 ## Building
 
