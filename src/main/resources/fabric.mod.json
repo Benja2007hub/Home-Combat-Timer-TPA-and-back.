@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "combat-tpa",
+	"version": "${version}",
+	"name": "Combat TPA",
+	"description": "/tpa, /tpahere and /back with a combat timer that blocks them (and /home) during fights, plus AFK tags in the tab list.",
+	"authors": ["Benja2007hub"],
+	"environment": "*",
+	"entrypoints": {
+		"main": ["io.github.benja2007hub.combattpa.CombatTpa"]
+	},
+	"mixins": ["combat-tpa.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.0",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

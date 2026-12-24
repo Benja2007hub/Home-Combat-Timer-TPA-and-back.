@@ -1,1 +1,43 @@
 # Home-Combat-Timer-TPA-and-back.
+
+A Fabric mod for Minecraft 26.4. It adds teleport requests and `/back`, blocks teleport commands while you're in combat, and shows who is AFK in the tab list.
+
+Only the server needs the mod. It also works in single player and LAN worlds.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `/tpa <player>` | Ask to teleport to a player |
+| `/tpahere <player>` | Ask a player to teleport to you |
+| `/tpaccept [player]` | Accept a request (the newest one if you don't give a name) |
+| `/tpdeny [player]` | Deny a request |
+| `/back` | Go back to where you last died or teleported from |
+
+`/back` remembers deaths and teleports by commands, including ones from other mods. It ignores ender pearls, chorus fruit and portals. Locations are forgotten when the server restarts.
+
+## Combat
+
+When a player hits another player, both are in combat for 15 seconds after the last hit. A countdown shows above the hotbar. During that time they can't use `/tpa`, `/tpahere`, `/tpaccept`, `/back` or `/home`. Dying ends combat, logging out doesn't.
+
+This mod does not add `/home`. It blocks the one from your other mod.
+
+## Settings
+
+`config/combat-tpa.json` is created on the first start. Restart the server after changing it.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `combatSeconds` | `15` | How long combat lasts after the last hit |
+| `mobsCauseCombat` | `false` | Whether fighting mobs counts as combat too |
+| `blockedCommands` | `["home"]` | Commands from other mods to block in combat |
+| `requestTimeoutSeconds` | `60` | How long a teleport request stays open |
+| `afkMinutes` | `5` | Minutes without activity until the AFK tag shows, `0` turns it off |
+
+## Installing
+
+Put the mod jar and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
+
+## Building
+
+`./gradlew build` puts the jar in `build/libs`. `./gradlew runGameTest` runs the tests on a real server.
