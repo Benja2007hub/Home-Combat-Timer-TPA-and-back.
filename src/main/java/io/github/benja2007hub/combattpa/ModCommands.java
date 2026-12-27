@@ -130,11 +130,8 @@ public final class ModCommands {
 
 	private static int back(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		if (CombatTracker.isInCombat(player)) {
-			return failInCombat(source, player);
-		}
-		if (!player.isAlive()) {
-			return fail(source, "You can't teleport while you're dead.");
+		if (!canTeleport(source, player)) {
+			return 0;
 		}
 
 		BackLocations.Location location = BackLocations.get(player);
@@ -153,11 +150,8 @@ public final class ModCommands {
 
 	private static int spawn(CommandSourceStack source) throws CommandSyntaxException {
 		ServerPlayer player = source.getPlayerOrException();
-		if (CombatTracker.isInCombat(player)) {
-			return failInCombat(source, player);
-		}
-		if (!player.isAlive()) {
-			return fail(source, "You can't teleport while you're dead.");
+		if (!canTeleport(source, player)) {
+			return 0;
 		}
 
 		BackLocations.Location location = WorldData.get(source.getServer()).spawn().orElse(null);
@@ -183,7 +177,20 @@ public final class ModCommands {
 		return succeed(source, Component.literal(portal.displayName() + " are now " + state + "."));
 	}
 
-	private static void teleport(ServerPlayer player, ServerLevel level, BackLocations.Location to) {
+	/** Tells the player why when they can't. */
+	static boolean canTeleport(CommandSourceStack source, ServerPlayer player) {
+		if (CombatTracker.isInCombat(player)) {
+			failInCombat(source, player);
+			return false;
+		}
+		if (!player.isAlive()) {
+			fail(source, "You can't teleport while you're dead.");
+			return false;
+		}
+		return true;
+	}
+
+	static void teleport(ServerPlayer player, ServerLevel level, BackLocations.Location to) {
 		player.teleportTo(level, to.position().x, to.position().y, to.position().z, Set.of(), to.yRot(), to.xRot(), true);
 		player.resetFallDistance();
 	}
@@ -195,12 +202,12 @@ public final class ModCommands {
 			.withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
 	}
 
-	private static int succeed(CommandSourceStack source, MutableComponent message) {
+	static int succeed(CommandSourceStack source, MutableComponent message) {
 		source.sendSuccess(() -> message.withStyle(ChatFormatting.GREEN), false);
 		return 1;
 	}
 
-	private static int fail(CommandSourceStack source, String message) {
+	static int fail(CommandSourceStack source, String message) {
 		source.sendFailure(Component.literal(message));
 		return 0;
 	}

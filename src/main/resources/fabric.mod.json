@@ -3,7 +3,7 @@
 	"id": "combat-tpa",
 	"version": "${version}",
 	"name": "Combat TPA",
-	"description": "/tpa, /tpahere, /back and /spawn with a combat timer that blocks them (and /home) during fights, portal locks for operators, and AFK tags in the tab list.",
+	"description": "/home, /tpa, /tpahere, /back and /spawn with a combat timer that blocks them during fights, portal locks for operators, and AFK tags in the tab list.",
 	"authors": ["Benja2007hub"],
 	"environment": "*",
 	"entrypoints": {

@@ -24,7 +24,10 @@ public class CombatTpa implements ModInitializer {
 	public void onInitialize() {
 		config = Config.load();
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> ModCommands.register(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
+			ModCommands.register(dispatcher);
+			HomeCommands.register(dispatcher);
+		});
 
 		ServerLivingEntityEvents.AFTER_DAMAGE.register(
 			(entity, source, baseDamage, damageTaken, blocked) -> CombatTracker.onDamage(entity, source)

@@ -1,15 +1,19 @@
 package io.github.benja2007hub.combattpa.test;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.suggestion.Suggestion;
 import io.github.benja2007hub.combattpa.AfkTracker;
 import io.github.benja2007hub.combattpa.CombatTpa;
 import io.github.benja2007hub.combattpa.CombatTracker;
 import io.github.benja2007hub.combattpa.LockablePortal;
 import io.github.benja2007hub.combattpa.WorldData;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -135,7 +139,7 @@ public class CombatTpaTests {
 		ServerPlayer a = join(test);
 		ServerPlayer b = join(test);
 		ServerPlayer c = join(test);
-		run(a, "home");
+		run(a, "warp");
 		run(a, "back");
 		Vec3 start = a.position();
 		Vec3 startB = b.position();
@@ -147,14 +151,14 @@ public class CombatTpaTests {
 		test.assertTrue(CombatTracker.isInCombat(a) && CombatTracker.isInCombat(b), "both fighters are in combat");
 		test.assertTrue(!CombatTracker.isInCombat(c), "bystander is not");
 
-		run(a, "home");
-		assertAt(test, a, start, "/home in combat");
-		run(a, "/home");
-		assertAt(test, a, start, "/home with slash in combat");
+		run(a, "warp");
+		assertAt(test, a, start, "/warp in combat");
+		run(a, "/warp");
+		assertAt(test, a, start, "/warp with slash in combat");
 		run(a, "back");
 		assertAt(test, a, start, "/back in combat");
-		run(b, "home");
-		assertAt(test, b, startB, "attacker's /home");
+		run(b, "warp");
+		assertAt(test, b, startB, "attacker's /warp");
 		run(a, "tpaccept");
 		assertAt(test, c, startC, "accepting in combat");
 		run(c, "tpaccept");
@@ -162,16 +166,16 @@ public class CombatTpaTests {
 		run(b, "tpa " + name(c));
 		run(c, "tpaccept " + name(b));
 		assertAt(test, b, startB, "/tpa in combat");
-		run(c, "home");
-		assertAt(test, c, startC.add(0, 40, 0), "bystander's /home");
+		run(c, "warp");
+		assertAt(test, c, startC.add(0, 40, 0), "bystander's /warp");
 
 		test.runAfterDelay(280, () -> test.assertTrue(CombatTracker.isInCombat(a), "still in combat after 14s"));
 		test.runAfterDelay(305, () -> {
 			test.assertTrue(!CombatTracker.isInCombat(a), "combat is over after 15s");
-			run(a, "home");
-			assertAt(test, a, start.add(0, 40, 0), "/home after combat");
+			run(a, "warp");
+			assertAt(test, a, start.add(0, 40, 0), "/warp after combat");
 			run(a, "back");
-			assertAt(test, a, start, "/back after /home from another mod");
+			assertAt(test, a, start, "/back after /warp from another mod");
 			finish(test, a, b, c);
 		});
 	}
@@ -414,11 +418,77 @@ public class CombatTpaTests {
 		});
 	}
 
+	private static List<String> suggestions(ServerPlayer player, String command) {
+		var suggestions = player.level().getServer().getCommands().suggestionBox()
+			.parse(command, new ServerPlayerSuggestionContext(player)).computeSuggestions().join();
+		return suggestions.getList().stream().map(Suggestion::getText).toList();
+	}
+
+	@GameTest
+	public void playersHaveThreeNamedHomes(GameTestHelper test) {
+		ServerPlayer a = join(test);
+		ServerPlayer b = join(test);
+		var server = test.getLevel().getServer();
+		Vec3 start = a.position();
+		run(a, "home");
+		assertAt(test, a, start, "/home without homes");
+
+		Vec3 base = start.add(0, 10, 0);
+		Vec3 farm = start.add(0, 20, 0);
+		Vec3 mine = start.add(0, 30, 0);
+		a.snapTo(base);
+		run(a, "sethome Base");
+		a.snapTo(start);
+		run(a, "home");
+		assertAt(test, a, base, "/home with a single home");
+		run(a, "back");
+		assertAt(test, a, start, "/back after /home");
+
+		a.snapTo(farm);
+		run(a, "sethome farm");
+		a.snapTo(mine);
+		run(a, "sethome");
+		a.snapTo(start);
+		run(a, "sethome fourth");
+		test.assertValueEqual(WorldData.get(server).homes(a.getUUID()).keySet(), Set.of("base", "farm", "home"), "only three homes");
+		run(a, "home fourth");
+		assertAt(test, a, start, "unknown home");
+		run(a, "home FARM");
+		assertAt(test, a, farm, "/home by name");
+		run(a, "home");
+		assertAt(test, a, mine, "/home goes to the one called home");
+		test.assertValueEqual(suggestions(a, "home "), List.of("base", "farm", "home"), "suggestions");
+		test.assertValueEqual(suggestions(b, "home "), List.of(), "other players' suggestions");
+		run(b, "home farm");
+		test.assertTrue(b.position().distanceTo(farm) > 1, "homes belong to one player");
+
+		a.snapTo(start);
+		run(a, "sethome farm");
+		run(a, "home base");
+		run(a, "home farm");
+		assertAt(test, a, start, "an existing home can be moved at the limit");
+		run(a, "delhome base");
+		run(a, "sethome fourth");
+		test.assertValueEqual(WorldData.get(server).homes(a.getUUID()).keySet(), Set.of("farm", "fourth", "home"), "deleting makes room");
+
+		CombatTpa.config().blockedCommands = List.of("warp");
+		hit(a, b, 1);
+		run(a, "home home");
+		assertAt(test, a, start, "/home in combat, even if it isn't in the settings");
+		CombatTpa.config().blockedCommands = List.of("home", "warp");
+
+		server.getDataStorage().saveAndJoin();
+		try (var restarted = new SavedDataStorage(server.getWorldPath(LevelResource.DATA), DataFixers.getDataFixer(), server.registryAccess())) {
+			test.assertValueEqual(restarted.get(WorldData.TYPE).homes(a.getUUID()), WorldData.get(server).homes(a.getUUID()), "saved homes");
+		}
+		finish(test, a, b);
+	}
+
 	@GameTest
 	public void backIgnoresChorusFruit(GameTestHelper test) {
 		ServerPlayer a = join(test);
 		Vec3 start = a.position();
-		run(a, "home");
+		run(a, "warp");
 		Vec3 ground = test.absoluteVec(new Vec3(3.5, 2, 3.5));
 		test.setBlock(3, 1, 3, Blocks.STONE);
 		test.assertTrue(a.randomTeleport(ground.x, ground.y, ground.z, false, state -> false), "chorus teleport worked");

@@ -23,6 +23,8 @@ public class Config {
 	public boolean lockChestplate = true;
 	/** Commands from other mods that can't be used in combat, without the slash. */
 	public List<String> blockedCommands = List.of("home");
+	/** How many homes each player can set. */
+	public int maxHomes = 3;
 	/** How long a /tpa or /tpahere request can be accepted. */
 	public int requestTimeoutSeconds = 60;
 	/** Minutes without activity before a player is shown as AFK. 0 turns this off. */
