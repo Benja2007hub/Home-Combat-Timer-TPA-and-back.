@@ -10,7 +10,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 /** Remembers who is in combat. Leaving the server does not end combat early. */
 public final class CombatTracker {
@@ -56,6 +58,16 @@ public final class CombatTracker {
 
 	public static boolean isInCombat(ServerPlayer player) {
 		return secondsLeft(player) > 0;
+	}
+
+	/** Whether the item a player wears in this slot has to stay on. An empty slot is never locked, so broken armor can be replaced. */
+	public static boolean isLocked(Player player, EquipmentSlot slot) {
+		return slot == EquipmentSlot.CHEST
+			&& CombatTpa.config().lockChestplate
+			&& player instanceof ServerPlayer serverPlayer
+			&& isInCombat(serverPlayer)
+			&& !player.isCreative()
+			&& player.hasItemInSlot(slot);
 	}
 
 	public static int secondsLeft(ServerPlayer player) {

@@ -19,6 +19,8 @@ public class Config {
 	public boolean mobsCauseCombat = false;
 	/** Whether players die when they leave the server in combat. */
 	public boolean dieOnCombatLogout = true;
+	/** Whether worn chestplates, including elytra, can't be taken off or swapped in combat. */
+	public boolean lockChestplate = true;
 	/** Commands from other mods that can't be used in combat, without the slash. */
 	public List<String> blockedCommands = List.of("home");
 	/** How long a /tpa or /tpahere request can be accepted. */

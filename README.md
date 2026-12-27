@@ -20,6 +20,8 @@ Only the server needs the mod. It also works in single player and LAN worlds.
 
 When a player hits another player, both are in combat for 15 seconds after the last hit. A countdown shows above the hotbar. During that time they can't use `/tpa`, `/tpahere`, `/tpaccept`, `/back` or `/home`. Dying ends combat.
 
+The chestplate you're wearing is locked in combat, so you can't take it off or swap it for an elytra. An elytra you're already wearing is locked too. If the slot is empty, for example because your chestplate broke, you can still put one on.
+
 Players who leave the server in combat die and drop their items. This includes crashes, lost connections and kicks, because the server can't reliably tell them apart from quitting. Nobody dies when the server itself stops, and players in creative or spectator mode are safe.
 
 This mod does not add `/home`. It blocks the one from your other mod.
@@ -33,13 +35,14 @@ This mod does not add `/home`. It blocks the one from your other mod.
 | `combatSeconds` | `15` | How long combat lasts after the last hit |
 | `mobsCauseCombat` | `false` | Whether fighting mobs counts as combat too |
 | `dieOnCombatLogout` | `true` | Whether players die when they leave in combat |
+| `lockChestplate` | `true` | Whether the worn chestplate or elytra is locked in combat |
 | `blockedCommands` | `["home"]` | Commands from other mods to block in combat |
 | `requestTimeoutSeconds` | `60` | How long a teleport request stays open |
 | `afkMinutes` | `5` | Minutes without activity until the AFK tag shows, `0` turns it off |
 
 ## Installing
 
-Put [the mod jar](download/combat-tpa-1.1.0.jar) and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
+Put [the mod jar](download/combat-tpa-1.2.0.jar) and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
 
 ## Building
 

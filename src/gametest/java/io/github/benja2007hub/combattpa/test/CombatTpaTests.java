@@ -16,9 +16,13 @@ import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
@@ -237,6 +241,64 @@ public class CombatTpaTests {
 		disconnect(a);
 		test.assertTrue(isSavedDead(a), "loading screens don't protect");
 		finish(test, b);
+	}
+
+	/** The chest armor slot in the player's own inventory screen. */
+	private static final int CHEST_SLOT = 6;
+
+	private static void assertWearing(GameTestHelper test, ServerPlayer player, Item item, String what) {
+		test.assertTrue(player.getItemBySlot(EquipmentSlot.CHEST).is(item), what + ": wearing " + player.getItemBySlot(EquipmentSlot.CHEST));
+	}
+
+	/** Tries every way a player can change armor. The elytra is in the first hotbar slot, which is also the main hand. */
+	private static void tryToRemoveChestplate(GameTestHelper test, ServerPlayer player, Item worn) {
+		var menu = player.inventoryMenu;
+		menu.clicked(CHEST_SLOT, 0, ContainerInput.PICKUP, player);
+		test.assertTrue(menu.getCarried().isEmpty(), "nothing picked up");
+		assertWearing(test, player, worn, "click");
+		menu.clicked(CHEST_SLOT, 0, ContainerInput.QUICK_MOVE, player);
+		assertWearing(test, player, worn, "shift-click");
+		menu.clicked(CHEST_SLOT, 0, ContainerInput.SWAP, player);
+		assertWearing(test, player, worn, "number key");
+		menu.clicked(CHEST_SLOT, 1, ContainerInput.THROW, player);
+		assertWearing(test, player, worn, "drop key");
+		useMainHand(player);
+		assertWearing(test, player, worn, "right-click");
+		test.assertTrue(player.getMainHandItem().is(Items.ELYTRA), "elytra is still in the hand");
+	}
+
+	private static void useMainHand(ServerPlayer player) {
+		player.gameMode.useItem(player, player.level(), player.getMainHandItem(), InteractionHand.MAIN_HAND);
+	}
+
+	@GameTest(maxTicks = 400)
+	public void chestplateIsLockedInCombat(GameTestHelper test) {
+		ServerPlayer a = join(test);
+		ServerPlayer b = join(test);
+		a.getInventory().setSelectedSlot(0);
+		a.getInventory().setItem(0, new ItemStack(Items.ELYTRA));
+		a.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+		a.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+
+		hit(a, b, 1);
+		tryToRemoveChestplate(test, a, Items.DIAMOND_CHESTPLATE);
+		a.inventoryMenu.clicked(CHEST_SLOT - 1, 0, ContainerInput.QUICK_MOVE, a);
+		test.assertTrue(a.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "other armor isn't locked");
+
+		b.getInventory().setSelectedSlot(0);
+		b.getInventory().setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
+		useMainHand(b);
+		assertWearing(test, b, Items.IRON_CHESTPLATE, "an empty slot can be filled in combat");
+		b.getInventory().setItem(0, new ItemStack(Items.ELYTRA));
+		tryToRemoveChestplate(test, b, Items.IRON_CHESTPLATE);
+
+		test.runAfterDelay(305, () -> {
+			useMainHand(a);
+			assertWearing(test, a, Items.ELYTRA, "swapping works after combat");
+			b.inventoryMenu.clicked(CHEST_SLOT, 0, ContainerInput.QUICK_MOVE, b);
+			test.assertTrue(b.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "taking off works after combat");
+			finish(test, a, b);
+		});
 	}
 
 	@GameTest
