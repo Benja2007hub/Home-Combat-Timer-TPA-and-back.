@@ -17,6 +17,8 @@ public class Config {
 	public int combatSeconds = 15;
 	/** Whether fighting mobs counts as combat too, not only fighting players. */
 	public boolean mobsCauseCombat = false;
+	/** Whether players die when they leave the server in combat. */
+	public boolean dieOnCombatLogout = true;
 	/** Commands from other mods that can't be used in combat, without the slash. */
 	public List<String> blockedCommands = List.of("home");
 	/** How long a /tpa or /tpahere request can be accepted. */

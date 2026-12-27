@@ -9,6 +9,8 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
@@ -16,6 +18,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -178,6 +183,60 @@ public class CombatTpaTests {
 		run(respawned, "back");
 		assertAt(test, respawned, death, "/back after death");
 		finish(test, respawned, b);
+	}
+
+	private static void disconnect(ServerPlayer player) {
+		player.connection.onDisconnect(new DisconnectionDetails(Component.literal("Disconnected")));
+	}
+
+	/** Reads the player file, which is what decides whether they come back to the death screen. */
+	private static boolean isSavedDead(ServerPlayer player) {
+		var saved = player.level().getServer().getPlayerList().loadPlayerData(player.nameAndId()).orElseThrow();
+		return saved.getFloatOr("Health", -1) == 0;
+	}
+
+	private static int droppedDiamonds(ServerPlayer player) {
+		return player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3), item -> item.getItem().is(Items.DIAMOND)).size();
+	}
+
+	@GameTest
+	public void disconnectingInCombatKills(GameTestHelper test) {
+		ServerPlayer victim = join(test);
+		ServerPlayer attacker = join(test);
+		ServerPlayer bystander = join(test);
+		for (ServerPlayer player : new ServerPlayer[] {victim, attacker, bystander}) {
+			player.getInventory().add(new ItemStack(Items.DIAMOND));
+			// Dropped items can only be found in loaded chunks.
+			player.snapTo(test.absoluteVec(new Vec3(1, 2, 1)));
+		}
+		hit(victim, attacker, 1);
+
+		disconnect(bystander);
+		test.assertTrue(!isSavedDead(bystander), "leaving outside combat is safe");
+		test.assertValueEqual(droppedDiamonds(bystander), 0, "bystander drops");
+
+		disconnect(victim);
+		test.assertTrue(isSavedDead(victim), "victim dies");
+		test.assertValueEqual(droppedDiamonds(victim), 1, "victim drops");
+		test.assertTrue(victim.getInventory().isEmpty(), "victim's inventory is empty, so nothing is duplicated");
+		test.assertTrue(!CombatTracker.isInCombat(victim), "dying ends combat");
+
+		test.assertTrue(!attacker.isDeadOrDying() && CombatTracker.isInCombat(attacker), "attacker is still fighting");
+		disconnect(attacker);
+		test.assertTrue(isSavedDead(attacker), "attacker dies too");
+		test.succeed();
+	}
+
+	@GameTest
+	public void disconnectingWhileLoadingStillKills(GameTestHelper test) {
+		ServerPlayer a = join(test);
+		ServerPlayer b = join(test);
+		hit(a, b, 1);
+		a.connection.markClientUnloadedAfterDeath();
+		test.assertTrue(!a.connection.hasClientLoaded(), "player is on a loading screen");
+		disconnect(a);
+		test.assertTrue(isSavedDead(a), "loading screens don't protect");
+		finish(test, b);
 	}
 
 	@GameTest

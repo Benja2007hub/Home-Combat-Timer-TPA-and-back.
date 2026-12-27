@@ -3,6 +3,7 @@ package io.github.benja2007hub.combattpa;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -39,6 +40,12 @@ public class CombatTpa implements ModInitializer {
 			CombatTracker.tick(server);
 			AfkTracker.tick(server);
 		});
+
+		// Runs before the player is saved, so they come back to the death screen.
+		ServerPlayerEvents.LEAVE.register(CombatTracker::onLeave);
+
+		// Players also leave when the server stops, which must not kill anyone.
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> CombatTracker.clearAll());
 
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			TeleportRequests.removeAll(handler.player.getUUID());

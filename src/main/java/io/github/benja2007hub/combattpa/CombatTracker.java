@@ -12,7 +12,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Remembers who is in combat. Logging out does not end combat early. */
+/** Remembers who is in combat. Leaving the server does not end combat early. */
 public final class CombatTracker {
 	private static final int TICKS_PER_SECOND = 20;
 	private static final Map<UUID, Integer> TICKS_LEFT = new HashMap<>();
@@ -38,6 +38,16 @@ public final class CombatTracker {
 		if (attacker instanceof ServerPlayer player) {
 			tag(player);
 		}
+	}
+
+	static void onLeave(ServerPlayer player) {
+		if (!CombatTpa.config().dieOnCombatLogout || !isInCombat(player) || !player.isAlive() || player.isCreative() || player.isSpectator()) {
+			return;
+		}
+
+		// Not kill(), because players can't be hurt while they are loading into another dimension.
+		player.setHealth(0);
+		player.die(player.damageSources().genericKill());
 	}
 
 	private static void tag(ServerPlayer player) {
