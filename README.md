@@ -1,6 +1,6 @@
 # Home-Combat-Timer-TPA-and-back.
 
-A Fabric mod for Minecraft 26.4 and 26.4.1. It adds teleport requests and `/back`, blocks teleport commands while you're in combat, and shows who is AFK in the tab list.
+A Fabric mod for Minecraft 26.4 and 26.4.1. It adds teleport requests, `/back` and `/spawn`, blocks teleport commands while you're in combat, lets operators lock portals, and shows who is AFK in the tab list.
 
 Only the server needs the mod. It also works in single player and LAN worlds.
 
@@ -13,12 +13,24 @@ Only the server needs the mod. It also works in single player and LAN worlds.
 | `/tpaccept [player]` | Accept a request (the newest one if you don't give a name) |
 | `/tpdeny [player]` | Deny a request |
 | `/back` | Go back to where you last died or teleported from |
+| `/spawn` | Go to the server's spawn |
+| `/setspawn` | Set the spawn to where you're standing (operators only) |
+| `/lockportal <nether\|end>` | Lock all Nether or End portals (operators only) |
+| `/unlockportal <nether\|end>` | Unlock them again (operators only) |
 
 `/back` remembers deaths and teleports by commands, including ones from other mods. It ignores ender pearls, chorus fruit and portals. Locations are forgotten when the server restarts.
 
+`/spawn` works once an operator has used `/setspawn`. The place is saved with the world, and using `/setspawn` again moves it. It doesn't change where players respawn after dying.
+
+## Locked portals
+
+Nothing can go through a locked portal in either direction, including operators, mobs and items. Players who are already in the Nether or the End can leave with `/spawn`, `/back`, `/tpa` or by dying. Those commands can also still bring players in. The lock is saved with the world. End gateways aren't affected.
+
+Locked End portals look normal, but players fall through them, and in strongholds there is lava underneath.
+
 ## Combat
 
-When a player hits another player, both are in combat for 15 seconds after the last hit. A countdown shows above the hotbar. During that time they can't use `/tpa`, `/tpahere`, `/tpaccept`, `/back` or `/home`. Dying ends combat.
+When a player hits another player, both are in combat for 15 seconds after the last hit. A countdown shows above the hotbar. During that time they can't use `/tpa`, `/tpahere`, `/tpaccept`, `/back`, `/spawn` or `/home`. Dying ends combat.
 
 The chestplate you're wearing is locked in combat, so you can't take it off or swap it for an elytra. An elytra you're already wearing is locked too. If the slot is empty, for example because your chestplate broke, you can still put one on.
 
@@ -42,7 +54,7 @@ This mod does not add `/home`. It blocks the one from your other mod.
 
 ## Installing
 
-Put [the mod jar](download/combat-tpa-1.2.0.jar) and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
+Put [the mod jar](download/combat-tpa-1.3.0.jar) and [Fabric API](https://modrinth.com/mod/fabric-api) into the server's `mods` folder. You need Fabric Loader 0.20.0 or newer and Java 25.
 
 ## Building
 

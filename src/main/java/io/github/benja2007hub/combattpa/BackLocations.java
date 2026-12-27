@@ -19,10 +19,13 @@ public final class BackLocations {
 	}
 
 	public record Location(ResourceKey<Level> dimension, Vec3 position, float yRot, float xRot) {
+		static Location of(ServerPlayer player) {
+			return new Location(player.level().dimension(), player.position(), player.getYRot(), player.getXRot());
+		}
 	}
 
 	public static void record(ServerPlayer player) {
-		LOCATIONS.put(player.getUUID(), new Location(player.level().dimension(), player.position(), player.getYRot(), player.getXRot()));
+		LOCATIONS.put(player.getUUID(), Location.of(player));
 	}
 
 	/** Called right before any teleport. Pearls, chorus fruit, portals and the like are not worth going back to. */

@@ -1,8 +1,10 @@
 package io.github.benja2007hub.combattpa.test;
 
+import io.github.benja2007hub.combattpa.WorldData;
 import java.util.Set;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -17,5 +19,10 @@ public class OtherHomeMod implements ModInitializer {
 				return 1;
 			})
 		));
+
+		// The test world is kept between runs, so forget the spawn and locks of the last one.
+		ServerLifecycleEvents.SERVER_STARTED.register(
+			server -> server.getDataStorage().set(WorldData.TYPE, WorldData.TYPE.constructor().get())
+		);
 	}
 }

@@ -8,6 +8,7 @@
 		"EntityMixin",
 		"EquippableMixin",
 		"LivingEntityMixin",
+		"PortalBlockMixin",
 		"ServerPlayerMixin",
 		"ThrownEnderpearlMixin"
 	],

@@ -4,9 +4,13 @@ import com.mojang.authlib.GameProfile;
 import io.github.benja2007hub.combattpa.AfkTracker;
 import io.github.benja2007hub.combattpa.CombatTpa;
 import io.github.benja2007hub.combattpa.CombatTracker;
+import io.github.benja2007hub.combattpa.LockablePortal;
+import io.github.benja2007hub.combattpa.WorldData;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -16,17 +20,23 @@ import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
 
 public class CombatTpaTests {
@@ -50,6 +60,11 @@ public class CombatTpaTests {
 
 	private static void run(ServerPlayer player, String command) {
 		player.level().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(), command);
+	}
+
+	/** The game test server gives operators no permissions by default. */
+	private static void makeOp(ServerPlayer player) {
+		player.level().getServer().getPlayerList().op(player.nameAndId(), Optional.of(LevelBasedPermissionSet.GAMEMASTER), Optional.empty());
 	}
 
 	private static void hit(ServerPlayer victim, ServerPlayer attacker, float damage) {
@@ -298,6 +313,104 @@ public class CombatTpaTests {
 			b.inventoryMenu.clicked(CHEST_SLOT, 0, ContainerInput.QUICK_MOVE, b);
 			test.assertTrue(b.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "taking off works after combat");
 			finish(test, a, b);
+		});
+	}
+
+	@GameTest
+	public void onlyOperatorsSetSpawnAndEveryoneUsesIt(GameTestHelper test) {
+		ServerPlayer op = join(test);
+		ServerPlayer player = join(test);
+		ServerPlayer fighter = join(test);
+		var server = test.getLevel().getServer();
+		makeOp(op);
+		Vec3 start = player.position();
+		Vec3 spawn = op.position();
+
+		run(player, "spawn");
+		assertAt(test, player, start, "/spawn before it is set");
+		run(player, "setspawn");
+		test.assertTrue(WorldData.get(server).spawn().isEmpty(), "normal players can't set the spawn");
+
+		op.setYRot(90);
+		run(op, "setspawn");
+		run(player, "spawn");
+		assertAt(test, player, spawn, "/spawn");
+		test.assertValueEqual(player.getYRot(), 90F, "direction");
+		run(player, "back");
+		assertAt(test, player, start, "/back after /spawn");
+
+		run(player, "setspawn");
+		run(player, "spawn");
+		assertAt(test, player, spawn, "a normal player can't move the spawn");
+
+		Vec3 fight = fighter.position();
+		hit(fighter, player, 1);
+		run(fighter, "spawn");
+		assertAt(test, fighter, fight, "/spawn in combat");
+
+		// Read it back from disk like a restarted server does.
+		server.getDataStorage().saveAndJoin();
+		try (var restarted = new SavedDataStorage(server.getWorldPath(LevelResource.DATA), DataFixers.getDataFixer(), server.registryAccess())) {
+			WorldData saved = restarted.get(WorldData.TYPE);
+			test.assertTrue(saved != null, "spawn is saved");
+			test.assertValueEqual(saved.spawn(), WorldData.get(server).spawn(), "saved spawn");
+		}
+		server.getPlayerList().deop(op.nameAndId());
+		finish(test, op, player, fighter);
+	}
+
+	/** Puts a player into a portal block and reports whether the portal starts working on them. */
+	private static boolean portalWorks(ServerPlayer player, Block portal) {
+		player.portalProcess = null;
+		player.seenCredits = true;
+		portal.defaultBlockState().entityInside(player.level(), player.blockPosition(), player, InsideBlockEffectApplier.NOOP, true);
+		return player.portalProcess != null;
+	}
+
+	@GameTest(maxTicks = 200)
+	public void onlyOperatorsLockPortals(GameTestHelper test) {
+		ServerPlayer op = join(test);
+		ServerPlayer player = join(test);
+		var server = test.getLevel().getServer();
+		makeOp(op);
+
+		test.assertTrue(portalWorks(player, Blocks.NETHER_PORTAL) && portalWorks(player, Blocks.END_PORTAL), "portals work by default");
+		run(player, "lockportal end");
+		test.assertTrue(portalWorks(player, Blocks.END_PORTAL), "normal players can't lock");
+
+		run(op, "lockportal end");
+		test.assertTrue(!portalWorks(player, Blocks.END_PORTAL), "end is locked");
+		test.assertTrue(portalWorks(player, Blocks.NETHER_PORTAL), "nether is separate");
+		run(op, "lockportal nether");
+		test.assertTrue(!portalWorks(player, Blocks.NETHER_PORTAL), "nether is locked");
+		run(player, "unlockportal end");
+		run(player, "unlockportal nether");
+		test.assertTrue(!portalWorks(player, Blocks.NETHER_PORTAL) && !portalWorks(player, Blocks.END_PORTAL), "normal players can't unlock");
+
+		server.getDataStorage().saveAndJoin();
+		try (var restarted = new SavedDataStorage(server.getWorldPath(LevelResource.DATA), DataFixers.getDataFixer(), server.registryAccess())) {
+			WorldData saved = restarted.get(WorldData.TYPE);
+			test.assertTrue(saved.isLocked(LockablePortal.END) && saved.isLocked(LockablePortal.NETHER), "locks are saved");
+		}
+
+		run(op, "unlockportal nether");
+		test.assertTrue(portalWorks(player, Blocks.NETHER_PORTAL), "nether is unlocked");
+
+		// A real trip: the item only leaves once the end portal is unlocked.
+		BlockPos portal = new BlockPos(1, 1, 1);
+		test.setBlock(portal.below(), Blocks.STONE);
+		test.setBlock(portal, Blocks.END_PORTAL);
+		ItemEntity item = test.spawnItem(Items.STICK, 1.5F, 1.4F, 1.5F);
+		// Keep it floating in the portal's thin active layer.
+		item.setNoGravity(true);
+		item.setDeltaMovement(Vec3.ZERO);
+		test.runAfterDelay(40, () -> {
+			test.assertTrue(!item.isRemoved(), "item stays while the portal is locked");
+			run(op, "unlockportal end");
+		});
+		test.runAfterDelay(80, () -> {
+			test.assertTrue(item.isRemoved(), "item goes to the End once unlocked");
+			finish(test, op, player);
 		});
 	}
 

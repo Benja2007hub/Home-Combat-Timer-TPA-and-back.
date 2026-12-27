@@ -4,10 +4,13 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -37,6 +40,21 @@ public final class ModCommands {
 			.then(argument(PLAYER, EntityArgument.player())
 				.executes(context -> deny(context.getSource(), EntityArgument.getPlayer(context, PLAYER)))));
 		dispatcher.register(literal("back").executes(context -> back(context.getSource())));
+		dispatcher.register(literal("spawn").executes(context -> spawn(context.getSource())));
+		dispatcher.register(literal("setspawn")
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
+			.executes(context -> setSpawn(context.getSource())));
+		dispatcher.register(portalCommand("lockportal", true));
+		dispatcher.register(portalCommand("unlockportal", false));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> portalCommand(String name, boolean locked) {
+		LiteralArgumentBuilder<CommandSourceStack> command = literal(name)
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
+		for (LockablePortal portal : LockablePortal.values()) {
+			command.then(literal(portal.getSerializedName()).executes(context -> setPortalLocked(context.getSource(), portal, locked)));
+		}
+		return command;
 	}
 
 	private static int request(CommandSourceStack source, ServerPlayer target, boolean here) throws CommandSyntaxException {
@@ -87,9 +105,7 @@ public final class ModCommands {
 		TeleportRequests.remove(request);
 		ServerPlayer traveller = request.here() ? target : sender;
 		ServerPlayer destination = request.here() ? sender : target;
-		teleport(traveller, destination.level(), new BackLocations.Location(
-			destination.level().dimension(), destination.position(), destination.getYRot(), destination.getXRot()
-		));
+		teleport(traveller, destination.level(), BackLocations.Location.of(destination));
 
 		sender.sendSystemMessage(Component.empty().withStyle(ChatFormatting.GREEN)
 			.append(target.getDisplayName()).append(" accepted your teleport request."));
@@ -133,6 +149,38 @@ public final class ModCommands {
 		// This records the current position, so using /back again returns here.
 		teleport(player, level, location);
 		return succeed(source, Component.literal("Teleported to your last location."));
+	}
+
+	private static int spawn(CommandSourceStack source) throws CommandSyntaxException {
+		ServerPlayer player = source.getPlayerOrException();
+		if (CombatTracker.isInCombat(player)) {
+			return failInCombat(source, player);
+		}
+		if (!player.isAlive()) {
+			return fail(source, "You can't teleport while you're dead.");
+		}
+
+		BackLocations.Location location = WorldData.get(source.getServer()).spawn().orElse(null);
+		ServerLevel level = location == null ? null : source.getServer().getLevel(location.dimension());
+		if (level == null) {
+			return fail(source, "No spawn has been set yet. An operator can set it with /setspawn.");
+		}
+
+		teleport(player, level, location);
+		return succeed(source, Component.literal("Teleported to spawn."));
+	}
+
+	private static int setSpawn(CommandSourceStack source) throws CommandSyntaxException {
+		WorldData.get(source.getServer()).setSpawn(BackLocations.Location.of(source.getPlayerOrException()));
+		return succeed(source, Component.literal("Spawn set to where you're standing."));
+	}
+
+	private static int setPortalLocked(CommandSourceStack source, LockablePortal portal, boolean locked) {
+		String state = locked ? "locked" : "unlocked";
+		if (!WorldData.get(source.getServer()).setLocked(portal, locked)) {
+			return fail(source, portal.displayName() + " are already " + state + ".");
+		}
+		return succeed(source, Component.literal(portal.displayName() + " are now " + state + "."));
 	}
 
 	private static void teleport(ServerPlayer player, ServerLevel level, BackLocations.Location to) {
